@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My Server Info</title>
+<style>
+  :root {
+    --bg-top: #000000;
+    --bg-bottom: #0a3cff;
+    --ink: #eef3ff;
+    --ink-dim: #9fb2e8;
+    --bubble: rgba(255, 255, 255, 0.08);
+    --bubble-edge: rgba(130, 170, 255, 0.28);
+    --accent: #5b8cff;
+    --danger: #ff6b7a;
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body { min-height: 100%; margin: 0; }
+
+  body {
+    font-family: "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
+    color: var(--ink);
+    background: linear-gradient(160deg, var(--bg-top) 0%, #04123f 45%, var(--bg-bottom) 100%) fixed;
+    line-height: 1.5;
+  }
+
+  .wrap {
+    max-width: 680px;
+    margin: 0 auto;
+    padding: 40px 18px 90px;
+  }
+
+  header { margin-bottom: 28px; }
+
+  h1 {
+    font-size: clamp(1.8rem, 5vw, 2.6rem);
+    margin: 0 0 6px;
+    letter-spacing: -0.02em;
+  }
+
+  .subtitle { color: var(--ink-dim); margin: 0; }
+
+  /* Message cards */
+  .msg {
+    display: flex;
+    gap: 12px;
+    margin-bottom: 18px;
+  }
+
+  .avatar {
+    flex: none;
+    width: 42px;
+    height: 42px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    font-weight: 700;
+    background: linear-gradient(135deg, #1d4dff, #0a1a6b);
+    border: 1px solid var(--bubble-edge);
+  }
+
+  .body { flex: 1; min-width: 0; }
+
+  .msg-title {
+    font-weight: 700;
+    font-size: 1.02rem;
+    margin: 2px 0 6px;
+  }
+
+  .bubble {
+    background: var(--bubble);
+    border: 1px solid var(--bubble-edge);
+    border-radius: 4px 18px 18px 18px;
+    padding: 12px 16px;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    backdrop-filter: blur(6px);
+  }
+
+  /* Edit mode */
+  [contenteditable="true"] {
+    outline: 1px dashed var(--accent);
+    outline-offset: 3px;
+    border-radius: 6px;
+    cursor: text;
+  }
+  [contenteditable="true"]:focus { outline: 2px solid var(--accent); }
+
+  .del {
+    display: none;
+    margin-top: 6px;
+    background: none;
+    border: 0;
+    color: var(--danger);
+    cursor: pointer;
+    font: inherit;
+    font-size: 0.85rem;
+    padding: 0;
+  }
+  .editing .del { display: inline; }
+
+  /* Toolbar */
+  .bar {
+    position: fixed;
+    left: 0; right: 0; bottom: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    justify-content: center;
+    padding: 12px;
+    background: rgba(0, 0, 10, 0.75);
+    backdrop-filter: blur(10px);
+    border-top: 1px solid var(--bubble-edge);
+  }
+
+  button.btn {
+    font: inherit;
+    font-size: 0.9rem;
+    color: var(--ink);
+    background: rgba(91, 140, 255, 0.18);
+    border: 1px solid var(--bubble-edge);
+    border-radius: 999px;
+    padding: 8px 16px;
+    cursor: pointer;
+  }
+  button.btn:hover { background: rgba(91, 140, 255, 0.35); }
+  button.btn:focus-visible, .del:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+  .editing-only { display: none; }
+  .editing .editing-only { display: inline-block; }
+
+  .toast {
+    position: fixed;
+    bottom: 76px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: #0a1a6b;
+    border: 1px solid var(--bubble-edge);
+    padding: 8px 16px;
+    border-radius: 10px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.25s;
+  }
+  .toast.show { opacity: 1; }
+
+  @media (prefers-reduced-motion: reduce) { .toast { transition: none; } }
+</style>
+</head>
+<body>
+<div class="wrap" id="app">
+  <header>
+    <h1 id="siteTitle"></h1>
+    <p class="subtitle" id="siteSubtitle"></p>
+  </header>
+  <main id="list"></main>
+</div>
+
+<div class="bar">
+  <button class="btn" id="toggleEdit">Edit page</button>
+  <button class="btn editing-only" id="addMsg">Add message</button>
+  <button class="btn editing-only" id="saveBtn">Save in this browser</button>
+  <button class="btn editing-only" id="copyBtn">Copy data for GitHub</button>
+  <button class="btn editing-only" id="resetBtn">Reset</button>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+/* ============================================================
+   EDIT YOUR CONTENT HERE.
+   To change what everyone sees, edit this block on GitHub
+   (or use "Copy data for GitHub" and paste it over this block).
+   ============================================================ */
+const DEFAULT_DATA = {
+  siteTitle: "My Server Info",
+  siteSubtitle: "Everything you need to know about the game.",
+  messages: [
+    {
+      title: "Welcome",
+      text: "Hey! This page has all the info for our server.\nCheck the messages below for rules, how to join, and updates."
+    },
+    {
+      title: "How to join",
+      text: "Server IP: your.server.address\nVersion: 1.0\nAsk an admin for the whitelist."
+    },
+    {
+      title: "Rules",
+      text: "1. Be kind.\n2. No cheating.\n3. Have fun."
+    }
+  ]
+};
+
+const KEY = "gameInfoSite.v1";
+let data = load();
+let editing = false;
+
+const $ = (id) => document.getElementById(id);
+
+function load() {
+  try {
+    const saved = localStorage.getItem(KEY);
+    if (saved) return JSON.parse(saved);
+  } catch (e) { /* storage may be blocked; use defaults */ }
+  return JSON.parse(JSON.stringify(DEFAULT_DATA));
+}
+
+function render() {
+  $("siteTitle").textContent = data.siteTitle;
+  $("siteSubtitle").textContent = data.siteSubtitle;
+  document.title = data.siteTitle;
+
+  const list = $("list");
+  list.innerHTML = "";
+  data.messages.forEach((m, i) => {
+    const row = document.createElement("article");
+    row.className = "msg";
+
+    const av = document.createElement("div");
+    av.className = "avatar";
+    av.textContent = (m.title.trim()[0] || "?").toUpperCase();
+
+    const body = document.createElement("div");
+    body.className = "body";
+
+    const t = document.createElement("div");
+    t.className = "msg-title";
+    t.textContent = m.title;
+    t.dataset.i = i; t.dataset.f = "title";
+
+    const b = document.createElement("div");
+    b.className = "bubble";
+    b.textContent = m.text;
+    b.dataset.i = i; b.dataset.f = "text";
+
+    const d = document.createElement("button");
+    d.className = "del";
+    d.textContent = "Delete message";
+    d.onclick = () => {
+      if (confirm("Delete this message?")) {
+        data.messages.splice(i, 1);
+        render();
+      }
+    };
+
+    body.append(t, b, d);
+    row.append(av, body);
+    list.append(row);
+  });
+  applyEditable();
+}
+
+function applyEditable() {
+  document.body.classList.toggle("editing", editing);
+  const els = [$("siteTitle"), $("siteSubtitle"), ...document.querySelectorAll(".msg-title, .bubble")];
+  els.forEach(el => el.contentEditable = editing ? "true" : "false");
+  $("toggleEdit").textContent = editing ? "Done editing" : "Edit page";
+}
+
+function readEdits() {
+  data.siteTitle = $("siteTitle").innerText.trim() || "Untitled";
+  data.siteSubtitle = $("siteSubtitle").innerText.trim();
+  document.querySelectorAll("[data-f]").forEach(el => {
+    data.messages[el.dataset.i][el.dataset.f] = el.innerText.replace(/\n$/, "");
+  });
+}
+
+function toast(msg) {
+  const t = $("toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  setTimeout(() => t.classList.remove("show"), 2200);
+}
+
+$("toggleEdit").onclick = () => {
+  if (editing) { readEdits(); render(); }
+  editing = !editing;
+  applyEditable();
+};
+
+$("addMsg").onclick = () => {
+  readEdits();
+  data.messages.push({ title: "New title", text: "Type your info here." });
+  render();
+  window.scrollTo({ top: document.body.scrollHeight, behavior: "smooth" });
+};
+
+$("saveBtn").onclick = () => {
+  readEdits();
+  try {
+    localStorage.setItem(KEY, JSON.stringify(data));
+    toast("Saved in this browser only");
+  } catch (e) {
+    toast("Could not save here. Use Copy data for GitHub.");
+  }
+};
+
+$("copyBtn").onclick = async () => {
+  readEdits();
+  const code = "const DEFAULT_DATA = " + JSON.stringify(data, null, 2) + ";";
+  try {
+    await navigator.clipboard.writeText(code);
+    toast("Copied. Paste over DEFAULT_DATA in index.html");
+  } catch (e) {
+    prompt("Copy this and paste over DEFAULT_DATA in index.html:", code);
+  }
+};
+
+$("resetBtn").onclick = () => {
+  if (confirm("Reset to the content saved in the file? Your browser edits will be lost.")) {
+    try { localStorage.removeItem(KEY); } catch (e) {}
+    data = JSON.parse(JSON.stringify(DEFAULT_DATA));
+    editing = false;
+    render();
+  }
+};
+
+render();
+</script>
+</body>
+</html>
